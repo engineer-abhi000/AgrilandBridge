@@ -147,10 +147,31 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _submitForm() async {
     if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
-      await Future.delayed(const Duration(seconds: 1));
-      widget.onLogin(_emailController.text);
-      setState(() => _isLoading = false);
+      try {
+        setState(() => _isLoading = true);
+
+        await _auth.signInWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+        );
+
+        widget.onLogin(_emailController.text);
+
+
+      } on FirebaseAuthException catch (e) {
+        String message = "Login failed";
+
+        if (e.code == 'user-not-found') {
+          message = "No user found with this email";
+        } else if (e.code == 'wrong-password') {
+          message = "Incorrect password";
+        }
+
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      } finally {
+        setState(() => _isLoading = false);
+      }
     }
   }
 }
