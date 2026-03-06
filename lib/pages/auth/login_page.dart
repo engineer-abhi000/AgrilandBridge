@@ -107,6 +107,17 @@ class _LoginPageState extends State<LoginPage> {
                                     : const Text('CONTINUE'),
                               ),
                             ),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                icon: Image.asset(
+                                  "assets/icons/google_logo.png",
+                                  height: 20,
+                                ),
+                                label: const Text("Sign in with Google"),
+                                onPressed: _signInWithGoogle,
+                              ),
+                            ),
                             const SizedBox(height: 16),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
