@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app_localizations.dart';
+import '../features/interactive_map_page.dart';
 import '../../widgets/feature_card.dart';
 
 class HomePage extends StatelessWidget {
@@ -263,8 +264,9 @@ class HomePage extends StatelessWidget {
                     icon: Icons.map,
                     title: 'Interactive Map',
                     color: Colors.blue,
-                    onTap: () {},
-                    tooltip: 'Interactive Map',
+                    onTap: () {
+                      Navigator.pushNamed(context, '/interactiveMap');
+                    },
                   ),
                   FeatureCard(
                     icon: Icons.landscape,
@@ -300,6 +302,21 @@ class HomePage extends StatelessWidget {
                     color: Colors.red,
                     onTap: () => Navigator.pushNamed(context, '/findTehsilOffice'),
                     tooltip: 'Find Office',
+                  ),
+                  FeatureCard(
+                    icon: Icons.add_business,
+                    title: 'Add Land',
+                    color: Colors.indigo,
+                    onTap: () => Navigator.pushNamed(context, '/addLand'),
+                    tooltip: 'Add New Land',
+                  ),
+                  FeatureCard(
+                    icon: Icons.list_alt,
+                    title: 'My Lands',
+                    color: Colors.green,
+                    onTap: () {
+                      Navigator.pushNamed(context, '/myLands');
+                    },
                   ),
                 ],
               );

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../app_localizations.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 
 class LoginPage extends StatefulWidget {
   final Function(String) onLogin;
@@ -11,8 +14,11 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  bool _obscurePassword = true;
+
   bool _isLoading = false;
 
   @override
@@ -27,7 +33,7 @@ class _LoginPageState extends State<LoginPage> {
               errorBuilder: (_, __, ___) => Container(color: Colors.grey[200]),
             ),
           ),
-          Container(color: Colors.black.withOpacity(0.3)),
+          Container(color: Colors.black.withOpacity(0.3),),
           Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24.0),
@@ -41,6 +47,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 30),
                   Card(
+                    color: Colors.white,
                     elevation: 8,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -53,10 +60,13 @@ class _LoginPageState extends State<LoginPage> {
                           children: [
                             TextFormField(
                               controller: _emailController,
+                              style: const TextStyle(color: Colors.black),
+                              cursorColor: Colors.black,
                               decoration: InputDecoration(
                                 labelText: 'Email',
-                                prefixIcon: const Icon(Icons.email),
-                                border: OutlineInputBorder(),
+                                labelStyle: const TextStyle(color: Colors.black),
+                                prefixIcon: const Icon(Icons.email, color: Colors.black),
+                                border: const OutlineInputBorder(),
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
@@ -68,11 +78,24 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: _passwordController,
-                              obscureText: true,
+                              obscureText: _obscurePassword,
+                              style: const TextStyle(color: Colors.black), // makes typed dots visible
+                              cursorColor: Colors.black,
                               decoration: InputDecoration(
                                 labelText: 'Password',
-                                prefixIcon: const Icon(Icons.lock),
-                                border: OutlineInputBorder(),
+                                labelStyle: const TextStyle(color: Colors.black),
+                                prefixIcon: const Icon(Icons.lock, color: Colors.black),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    });
+                                  },
+                                ),
+                                border: const OutlineInputBorder(),
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
@@ -101,10 +124,14 @@ class _LoginPageState extends State<LoginPage> {
                               width: double.infinity,
                               height: 50,
                               child: ElevatedButton(
-                                onPressed: _isLoading ? null : _submitForm,
-                                child: _isLoading
-                                    ? const CircularProgressIndicator()
-                                    : const Text('CONTINUE'),
+                                // onPressed: _isLoading ? null : _submitForm,
+                                // child: _isLoading
+                                //     ? const CircularProgressIndicator()
+                                //     : const Text('CONTINUE'),
+                                onPressed: () {
+                                  loginUser(context);
+                                },
+                                child: Text("CONTINUE"),
                               ),
                             ),
                             SizedBox(
@@ -116,6 +143,7 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 label: const Text("Sign in with Google"),
                                 onPressed: _signInWithGoogle,
+
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -143,6 +171,103 @@ class _LoginPageState extends State<LoginPage> {
         ],
       ),
     );
+  }
+
+  // Future<void> loginUser(String email, String password) async {
+  //   try {
+  //     await FirebaseAuth.instance.signInWithEmailAndPassword(
+  //       email: email,
+  //       password: password,
+  //     );
+  //     print("Login Successful");
+  //   } on FirebaseAuthException catch (e) {
+  //     if (e.code == 'email-already-in-use') {
+  //       print("Email already registered");
+  //     }
+  //     else if (e.code == 'user-not-found') {
+  //       print('No user found with this email');
+  //     }
+  //     else if (e.code == 'wrong-password') {
+  //       ScaffoldMessenger.of(context).showSnackBar(
+  //         SnackBar(content: Text("Incorrect Password")),
+  //       );
+  //     }
+  //     else if (e.code == 'invalid-email') {
+  //       print('Invalid email format');
+  //     }
+  //     else {
+  //       print(e.message);
+  //     }
+  //   }
+  // }
+
+  Future<void> loginUser(BuildContext context) async {
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+
+      Navigator.pushReplacementNamed(context, "/home");
+
+    } on FirebaseAuthException catch (e) {
+
+      String message = "";
+
+      if (e.code == "user-not-found") {
+        message = "No user found for this email";
+      }
+      else if (e.code == "wrong-password") {
+        message = "Incorrect password";
+      }
+      else {
+        message = e.message ?? "Login failed";
+      }
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> signInWithGoogle() async {
+    try {
+      final GoogleSignIn googleSignIn = GoogleSignIn();
+
+      await googleSignIn.signOut(); // optional but avoids account caching
+
+      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+      if (googleUser == null) return;
+
+      final GoogleSignInAuthentication googleAuth =
+      await googleUser.authentication;
+
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      UserCredential userCredential =
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+      User? user = userCredential.user;
+
+      if (user != null) {
+        await FirebaseFirestore.instance.collection("users").doc(user.uid).set({
+          "name": user.displayName,
+          "email": user.email,
+          "photo": user.photoURL,
+          "role": "buyer",
+          "createdAt": FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+
+      Navigator.pushReplacementNamed(context, "/role");
+
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Google login failed")),
+      );
+    }
   }
 
   Future<void> _submitForm() async {
@@ -207,5 +332,12 @@ class _LoginPageState extends State<LoginPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text("Google login failed")));
     }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 }

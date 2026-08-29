@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app_localizations.dart';
 import '../../services/auth_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -16,6 +17,8 @@ class _RegisterPageState extends State<RegisterPage> {
   late final TextEditingController _confirmPasswordController;
   String _userType = 'Buyer';
   bool _isLoading = false;
+  bool _obscurePassword = true;
+  String selectedRole = "buyer";
 
   @override
   void initState() {
@@ -83,34 +86,27 @@ class _RegisterPageState extends State<RegisterPage> {
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                Expanded(
-                                  child: RadioListTile<String>(
-                                    title: Text(
-                                      AppTranslations.translate(context, 'buyer') ?? 'Buyer',
-                                    ),
-                                    value: 'Buyer',
-                                    groupValue: _userType,
-                                    onChanged: (value) {
-                                      if (value != null) {
-                                        setState(() => _userType = value);
-                                      }
-                                    },
-                                  ),
+                                Radio(
+                                  value: "buyer",
+                                  groupValue: selectedRole,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      selectedRole = value!;
+                                    });
+                                  },
                                 ),
-                                Expanded(
-                                  child: RadioListTile<String>(
-                                    title: Text(
-                                      AppTranslations.translate(context, 'seller') ?? 'Seller',
-                                    ),
-                                    value: 'Seller',
-                                    groupValue: _userType,
-                                    onChanged: (value) {
-                                      if (value != null) {
-                                        setState(() => _userType = value);
-                                      }
-                                    },
-                                  ),
+                                Text("Buyer"),
+
+                                Radio(
+                                  value: "seller",
+                                  groupValue: selectedRole,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      selectedRole = value!;
+                                    });
+                                  },
                                 ),
+                                Text("Seller"),
                               ],
                             ),
                             const SizedBox(height: 16),
@@ -118,6 +114,8 @@ class _RegisterPageState extends State<RegisterPage> {
                             // Email Field
                             TextFormField(
                               controller: _emailController,
+                              style: const TextStyle(color: Colors.black),
+                              cursorColor: Colors.black,
                               decoration: InputDecoration(
                                 labelText: AppTranslations.translate(context, 'email') ?? 'Email',
                                 prefixIcon: const Icon(Icons.email),
@@ -138,10 +136,22 @@ class _RegisterPageState extends State<RegisterPage> {
                             // Password Field
                             TextFormField(
                               controller: _passwordController,
-                              obscureText: true,
+                              obscureText: _obscurePassword,
+                              style: const TextStyle(color: Colors.black),
+                              cursorColor: Colors.black,
                               decoration: InputDecoration(
                                 labelText: AppTranslations.translate(context, 'password') ?? 'Password',
                                 prefixIcon: const Icon(Icons.lock),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    });
+                                  },
+                                ),
                                 border: const OutlineInputBorder(),
                               ),
                               validator: (value) {
@@ -151,18 +161,44 @@ class _RegisterPageState extends State<RegisterPage> {
                                 if (value.length < 6) {
                                   return AppTranslations.translate(context, 'password_length') ?? 'Password too short';
                                 }
+
                                 return null;
                               },
                             ),
+
+                            if (selectedRole == "seller") ...[
+                              SizedBox(height: 16),
+
+                              TextField(
+                                decoration: InputDecoration(labelText: "Land Location"),
+                              ),
+
+                              TextField(
+                                decoration: InputDecoration(labelText: "Land Area"),
+                              ),
+                            ],
+
                             const SizedBox(height: 16),
 
                             // Confirm Password
                             TextFormField(
                               controller: _confirmPasswordController,
-                              obscureText: true,
+                              obscureText: _obscurePassword,
+                              style: const TextStyle(color: Colors.black),
+                              cursorColor: Colors.black,
                               decoration: InputDecoration(
                                 labelText: AppTranslations.translate(context, 'confirm_password') ?? 'Confirm Password',
                                 prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    });
+                                  },
+                                ),
                                 border: const OutlineInputBorder(),
                               ),
                               validator: (value) {
@@ -174,6 +210,9 @@ class _RegisterPageState extends State<RegisterPage> {
                                 }
                                 return null;
                               },
+
+
+
                             ),
                             const SizedBox(height: 24),
 
@@ -219,6 +258,26 @@ class _RegisterPageState extends State<RegisterPage> {
         ],
       ),
     );
+  }
+
+  Future<void> registerUser(String email, String password) async {
+    try {
+      await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+      print("Registration Successful");
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'weak-password') {
+        print('Password should be at least 6 characters');
+      }
+      else if (e.code == 'email-already-in-use') {
+        print('Email already registered');
+      }
+      else if (e.code == 'invalid-email') {
+        print('Invalid email format');
+      }
+    }
   }
 
   Future<void> _submitForm() async {
